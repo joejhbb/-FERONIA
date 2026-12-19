@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Nunito Sans', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  --font-inter: 'Nunito Sans', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  --font-sora: 'Nunito Sans', 'Nunito', ui-sans-serif, system-ui, sans-serif;
+  --color-feronia-primary: #15803D;
+  --color-feronia-dark: #166534;
+  --color-feronia-light: #DCFCE7;
+  --color-feronia-pale: #F0FDF4;
+  --color-feronia-bg: #F7F9F7;
+  --color-feronia-card: #FFFFFF;
+  --color-feronia-text: #1F2937;
+  --color-feronia-muted: #6B7280;
+  --color-feronia-border: #E5E7EB;
+  --color-feronia-warning: #EAB308;
+  --color-feronia-danger: #DC2626;
+  --color-feronia-info: #2563EB;
+}
+
+/* Nunito Sans as the site-wide default */
+body {
+  font-family: var(--font-sans);
+  background-color: #F7F9F7;
+  color: #1F2937;
+  -webkit-font-smoothing: antialiased;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
