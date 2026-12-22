@@ -43,6 +43,44 @@ export interface MoveAnimalsPayload {
   movedBy?: string
 }
 
+export type CareTaskFrequency = 'Daily' | 'Weekly' | 'Bi-weekly' | 'Monthly'
+
+export interface InventoryItemRecord {
+  id: string
+  name: string
+  category: 'Feed' | 'Supplement'
+  defaultUnit: string
+}
+
+export interface SpeciesCareTask {
+  id: string
+  label: string
+  frequency: CareTaskFrequency
+}
+
+export interface SpeciesEnclosureConditions {
+  temperatureRange: string
+  humidityRange: string
+}
+
+export interface SpeciesFeedingGuideRow {
+  ageGroup: 'Young' | 'Adult'
+  foodInventoryId: string
+  foodName: string
+  foodQuantity: string
+  feedingDays: string
+  supplementInventoryId: string | null
+  supplementName: string
+  supplementQuantity: string
+  supplementDays: string
+}
+
+export interface SpeciesCareTemplate {
+  careTasks: SpeciesCareTask[]
+  enclosureConditions: SpeciesEnclosureConditions
+  feedingGuide: [SpeciesFeedingGuideRow, SpeciesFeedingGuideRow]
+}
+
 export interface SpeciesRecord {
   id: string
   commonName: string
@@ -51,7 +89,9 @@ export interface SpeciesRecord {
   taxonGroup: 'Reptile' | 'Avian' | 'Mammal' | 'Amphibian'
   speciesTags: string[]
   defaultImage: string
+  bannerImage?: string
   defaultMorphs: string[]
+  careTemplate?: SpeciesCareTemplate
 }
 
 export interface AddSpeciesPayload {
@@ -59,6 +99,8 @@ export interface AddSpeciesPayload {
   scientificName: string
   taxonGroup?: 'Reptile' | 'Avian' | 'Mammal' | 'Amphibian'
   idPrefix?: string
+  defaultImage?: string
+  careTemplate?: SpeciesCareTemplate
 }
 
 export interface AnimalMeasurementEntry {
@@ -138,7 +180,7 @@ export interface UpdateAdminAnimalPayload {
   archived?: boolean
 }
 
-export type AnimalSortField = 'id' | 'name' | 'species' | 'sex' | 'location' | 'status'
+export type AnimalSortField = 'id' | 'name' | 'species' | 'sex' | 'location' | 'status' | 'healthStatus'
 export type SortDirection = 'asc' | 'desc'
 
 export interface AnimalFilterState {
@@ -148,4 +190,5 @@ export interface AnimalFilterState {
   species: string
   sex: string
   status: string
+  healthStatus: string
 }

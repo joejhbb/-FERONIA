@@ -1,6 +1,44 @@
 import { facilityStore, type FacilityAnimalRecord } from "./facilityStore.js";
 import { vetStore } from "./vetStore.js";
 
+export type CareTaskFrequency = "Daily" | "Weekly" | "Bi-weekly" | "Monthly";
+
+export interface InventoryItemRecord {
+  id: string;
+  name: string;
+  category: "Feed" | "Supplement";
+  defaultUnit: string;
+}
+
+export interface SpeciesCareTask {
+  id: string;
+  label: string;
+  frequency: CareTaskFrequency;
+}
+
+export interface SpeciesEnclosureConditions {
+  temperatureRange: string;
+  humidityRange: string;
+}
+
+export interface SpeciesFeedingGuideRow {
+  ageGroup: "Young" | "Adult";
+  foodInventoryId: string;
+  foodName: string;
+  foodQuantity: string;
+  feedingDays: string;
+  supplementInventoryId: string | null;
+  supplementName: string;
+  supplementQuantity: string;
+  supplementDays: string;
+}
+
+export interface SpeciesCareTemplate {
+  careTasks: SpeciesCareTask[];
+  enclosureConditions: SpeciesEnclosureConditions;
+  feedingGuide: [SpeciesFeedingGuideRow, SpeciesFeedingGuideRow];
+}
+
 export interface SpeciesRecord {
   id: string;
   commonName: string;
@@ -9,7 +47,9 @@ export interface SpeciesRecord {
   taxonGroup: "Reptile" | "Avian" | "Mammal" | "Amphibian";
   speciesTags: string[];
   defaultImage: string;
+  bannerImage?: string;
   defaultMorphs: string[];
+  careTemplate: SpeciesCareTemplate;
 }
 
 export interface AnimalMeasurementEntry {
@@ -95,16 +135,179 @@ export interface BatchRegisterAnimalsPayload {
   entries: BatchRegisterAnimalEntryInput[];
 }
 
+export const inventoryCatalog: InventoryItemRecord[] = [
+  { id: "INV-01", name: "Avian Fortified Pellets", category: "Feed", defaultUnit: "g" },
+  { id: "INV-06", name: "Superworms", category: "Feed", defaultUnit: "pcs" },
+  { id: "INV-07", name: "Rat (Frozen, Small)", category: "Feed", defaultUnit: "pc" },
+  { id: "INV-08", name: "Crickets (Medium)", category: "Feed", defaultUnit: "pcs" },
+  { id: "INV-09", name: "Mice (Frozen, Adult)", category: "Feed", defaultUnit: "pc" },
+  { id: "INV-10", name: "Rat (Frozen, Medium)", category: "Feed", defaultUnit: "pc" },
+  { id: "INV-11", name: "Leafy Greens & Squash Mix", category: "Feed", defaultUnit: "g" },
+  { id: "INV-12", name: "Whole Prey (Quail / Poultry)", category: "Feed", defaultUnit: "pc" },
+  { id: "INV-13", name: "Forage & Browse Mix", category: "Feed", defaultUnit: "kg" },
+  { id: "INV-04", name: "Calcium + D₃", category: "Supplement", defaultUnit: "g" },
+  { id: "INV-14", name: "Calcium (No D₃)", category: "Supplement", defaultUnit: "g" },
+  { id: "INV-15", name: "Reptile Multivitamin", category: "Supplement", defaultUnit: "g" },
+  { id: "INV-16", name: "Avian Multivitamin", category: "Supplement", defaultUnit: "g" },
+  { id: "INV-17", name: "Mineral & Trace Mix", category: "Supplement", defaultUnit: "g" },
+];
+
+export function getInventoryRecords(category?: "Feed" | "Supplement"): InventoryItemRecord[] {
+  if (!category) return inventoryCatalog;
+  return inventoryCatalog.filter((item) => item.category === category);
+}
+
+const STANDARD_CARE_TASKS: SpeciesCareTask[] = [
+  { id: "clean", label: "Clean Enclosure", frequency: "Daily" },
+  { id: "water", label: "Provide Water", frequency: "Daily" },
+  { id: "conditions", label: "Keep Proper Conditions", frequency: "Daily" },
+  { id: "disinfect", label: "Disinfect Enclosure", frequency: "Weekly" },
+];
+
+function buildDefaultCareTemplate(
+  taxonGroup: SpeciesRecord["taxonGroup"],
+): SpeciesCareTemplate {
+  if (taxonGroup === "Avian") {
+    return {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "24 – 30 °C",
+        humidityRange: "55 – 75 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-01",
+          foodName: "Avian Fortified Pellets",
+          foodQuantity: "80 g",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-16",
+          supplementName: "Avian Multivitamin",
+          supplementQuantity: "1 g",
+          supplementDays: "Mon, Thu",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-12",
+          foodName: "Whole Prey (Quail / Poultry)",
+          foodQuantity: "1 pc",
+          feedingDays: "Mon, Wed, Fri",
+          supplementInventoryId: "INV-16",
+          supplementName: "Avian Multivitamin",
+          supplementQuantity: "1 g",
+          supplementDays: "Wed",
+        },
+      ],
+    };
+  }
+  if (taxonGroup === "Mammal") {
+    return {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "23 – 28 °C",
+        humidityRange: "60 – 75 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-13",
+          foodName: "Forage & Browse Mix",
+          foodQuantity: "0.5 kg",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-17",
+          supplementName: "Mineral & Trace Mix",
+          supplementQuantity: "2 g",
+          supplementDays: "Tue, Fri",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-13",
+          foodName: "Forage & Browse Mix",
+          foodQuantity: "1.5 kg",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-17",
+          supplementName: "Mineral & Trace Mix",
+          supplementQuantity: "3 g",
+          supplementDays: "Wed",
+        },
+      ],
+    };
+  }
+  return {
+    careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+    enclosureConditions: {
+      temperatureRange: "28 – 32 °C",
+      humidityRange: "40 – 60 %",
+    },
+    feedingGuide: [
+      {
+        ageGroup: "Young",
+        foodInventoryId: "INV-06",
+        foodName: "Superworms",
+        foodQuantity: "5 pcs",
+        feedingDays: "Mon, Wed, Fri",
+        supplementInventoryId: "INV-04",
+        supplementName: "Calcium + D₃",
+        supplementQuantity: "1 g",
+        supplementDays: "Tue, Thu",
+      },
+      {
+        ageGroup: "Adult",
+        foodInventoryId: "INV-07",
+        foodName: "Rat (Frozen, Small)",
+        foodQuantity: "1 pc",
+        feedingDays: "Fri",
+        supplementInventoryId: "INV-04",
+        supplementName: "Calcium + D₃",
+        supplementQuantity: "1 g",
+        supplementDays: "Wed",
+      },
+    ],
+  };
+}
+
 const initialSpeciesDatabase: SpeciesRecord[] = [
   {
-    id: "SPC-IGU",
-    commonName: "Green Iguana",
-    scientificName: "Iguana iguana",
-    idPrefix: "IGU",
+    id: "SPC-GCK",
+    commonName: "Leopard Gecko",
+    scientificName: "Eublepharis macularius",
+    idPrefix: "GCK",
     taxonGroup: "Reptile",
-    speciesTags: ["Iguana", "Reptile"],
-    defaultImage: "/images/animals/animal_green_iguana_1797384518731.jpg",
-    defaultMorphs: ["Normal", "Albino", "Axanthic", "Blue", "Crimson"],
+    speciesTags: ["Gecko", "Reptile"],
+    defaultImage: "/images/animals/animal_leopard_gecko_1797384518618.jpg",
+    bannerImage: "/images/facilities/facilities_gecko_banner.jpg",
+    defaultMorphs: ["Normal", "Tangerine", "Tremper Albino", "Blizzard", "Mack Snow"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "28 – 32 °C",
+        humidityRange: "40 – 60 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-06",
+          foodName: "Superworms",
+          foodQuantity: "5 pcs",
+          feedingDays: "Mon, Wed, Fri",
+          supplementInventoryId: "INV-04",
+          supplementName: "Calcium + D₃",
+          supplementQuantity: "1 g",
+          supplementDays: "Tue, Thu",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-07",
+          foodName: "Rat (Frozen, Small)",
+          foodQuantity: "1 pc",
+          feedingDays: "Fri",
+          supplementInventoryId: "INV-04",
+          supplementName: "Calcium + D₃",
+          supplementQuantity: "1 g",
+          supplementDays: "Wed",
+        },
+      ],
+    },
   },
   {
     id: "SPC-PYT",
@@ -115,6 +318,37 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Python", "Reptile"],
     defaultImage: "/images/animals/animal_ball_python_1797384519353.jpg",
     defaultMorphs: ["Normal", "Pastel", "Piebald", "Banana", "Clown"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "26 – 32 °C",
+        humidityRange: "55 – 65 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-09",
+          foodName: "Mice (Frozen, Adult)",
+          foodQuantity: "1 pc",
+          feedingDays: "Wed",
+          supplementInventoryId: null,
+          supplementName: "None",
+          supplementQuantity: "—",
+          supplementDays: "—",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-07",
+          foodName: "Rat (Frozen, Small)",
+          foodQuantity: "1 pc",
+          feedingDays: "Fri",
+          supplementInventoryId: null,
+          supplementName: "None",
+          supplementQuantity: "—",
+          supplementDays: "—",
+        },
+      ],
+    },
   },
   {
     id: "SPC-DRG",
@@ -125,16 +359,120 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Agamid", "Lizard", "Reptile"],
     defaultImage: "/images/animals/animal_bearded_dragon_1797384519062.jpg",
     defaultMorphs: ["Normal", "Hypo", "Translucent", "Citrus", "Zero"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "30 – 40 °C",
+        humidityRange: "30 – 45 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-08",
+          foodName: "Crickets (Medium)",
+          foodQuantity: "10 pcs",
+          feedingDays: "Mon, Wed, Fri",
+          supplementInventoryId: "INV-04",
+          supplementName: "Calcium + D₃",
+          supplementQuantity: "1 g",
+          supplementDays: "Mon, Thu",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-11",
+          foodName: "Leafy Greens & Squash Mix",
+          foodQuantity: "60 g",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-15",
+          supplementName: "Reptile Multivitamin",
+          supplementQuantity: "1 g",
+          supplementDays: "Tue, Fri",
+        },
+      ],
+    },
   },
   {
-    id: "SPC-GCK",
-    commonName: "Leopard Gecko",
-    scientificName: "Eublepharis macularius",
-    idPrefix: "GCK",
+    id: "SPC-CRN",
+    commonName: "Corn Snake",
+    scientificName: "Pantherophis guttatus",
+    idPrefix: "CRN",
     taxonGroup: "Reptile",
-    speciesTags: ["Gecko", "Reptile"],
-    defaultImage: "/images/animals/animal_leopard_gecko_1797384518618.jpg",
-    defaultMorphs: ["Normal", "Tangerine", "Tremper Albino", "Blizzard", "Mack Snow"],
+    speciesTags: ["Colubrid", "Snake", "Reptile"],
+    defaultImage: "/images/animals/animal_ball_python_1797384519353.jpg",
+    defaultMorphs: ["Normal", "Amelanistic", "Snow", "Anerythristic", "Tessera"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "24 – 29 °C",
+        humidityRange: "45 – 55 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-09",
+          foodName: "Mice (Frozen, Adult)",
+          foodQuantity: "1 pc",
+          feedingDays: "Mon",
+          supplementInventoryId: null,
+          supplementName: "None",
+          supplementQuantity: "—",
+          supplementDays: "—",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-09",
+          foodName: "Mice (Frozen, Adult)",
+          foodQuantity: "2 pcs",
+          feedingDays: "Fri",
+          supplementInventoryId: null,
+          supplementName: "None",
+          supplementQuantity: "—",
+          supplementDays: "—",
+        },
+      ],
+    },
+  },
+  {
+    id: "SPC-IGU",
+    commonName: "Green Iguana",
+    scientificName: "Iguana iguana",
+    idPrefix: "IGU",
+    taxonGroup: "Reptile",
+    speciesTags: ["Iguana", "Reptile"],
+    defaultImage: "/images/animals/animal_green_iguana_1797384518731.jpg",
+    bannerImage: "/images/admin_welcome_iguana_banner.jpg",
+    defaultMorphs: ["Normal", "Albino", "Axanthic", "Blue", "Crimson"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "26 – 32 °C",
+        humidityRange: "65 – 80 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-11",
+          foodName: "Leafy Greens & Squash Mix",
+          foodQuantity: "120 g",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-14",
+          supplementName: "Calcium (No D₃)",
+          supplementQuantity: "1 g",
+          supplementDays: "Mon, Wed, Fri",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-11",
+          foodName: "Leafy Greens & Squash Mix",
+          foodQuantity: "250 g",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-15",
+          supplementName: "Reptile Multivitamin",
+          supplementQuantity: "2 g",
+          supplementDays: "Tue, Fri",
+        },
+      ],
+    },
   },
   {
     id: "SPC-RPY",
@@ -145,6 +483,37 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Python", "Reptile"],
     defaultImage: "/images/animals/animal_ball_python_1797384519353.jpg",
     defaultMorphs: ["Normal", "Sunfire", "Goldenchild", "Albino"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "27 – 32 °C",
+        humidityRange: "65 – 78 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-10",
+          foodName: "Rat (Frozen, Medium)",
+          foodQuantity: "1 pc",
+          feedingDays: "Fri",
+          supplementInventoryId: null,
+          supplementName: "None",
+          supplementQuantity: "—",
+          supplementDays: "—",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-12",
+          foodName: "Whole Prey (Quail / Poultry)",
+          foodQuantity: "2 pcs",
+          feedingDays: "Fri",
+          supplementInventoryId: null,
+          supplementName: "None",
+          supplementQuantity: "—",
+          supplementDays: "—",
+        },
+      ],
+    },
   },
   {
     id: "SPC-MON",
@@ -155,6 +524,37 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Monitor Lizard", "Lizard", "Reptile"],
     defaultImage: "/images/animals/animal_bearded_dragon_1797384519062.jpg",
     defaultMorphs: ["Normal", "Wild Type"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "26 – 33 °C",
+        humidityRange: "60 – 75 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-06",
+          foodName: "Superworms",
+          foodQuantity: "8 pcs",
+          feedingDays: "Mon, Wed, Fri",
+          supplementInventoryId: "INV-04",
+          supplementName: "Calcium + D₃",
+          supplementQuantity: "1 g",
+          supplementDays: "Tue, Thu",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-07",
+          foodName: "Rat (Frozen, Small)",
+          foodQuantity: "1 pc",
+          feedingDays: "Tue, Fri",
+          supplementInventoryId: "INV-15",
+          supplementName: "Reptile Multivitamin",
+          supplementQuantity: "1 g",
+          supplementDays: "Thu",
+        },
+      ],
+    },
   },
   {
     id: "SPC-EAG",
@@ -165,6 +565,7 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Avian", "Raptor"],
     defaultImage: "/images/facilities/enclosure_wood_aviary_1797225874488.jpg",
     defaultMorphs: ["Normal"],
+    careTemplate: buildDefaultCareTemplate("Avian"),
   },
   {
     id: "SPC-KIT",
@@ -175,6 +576,7 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Avian", "Raptor"],
     defaultImage: "/images/facilities/enclosure_wood_aviary_1797225874488.jpg",
     defaultMorphs: ["Normal"],
+    careTemplate: buildDefaultCareTemplate("Avian"),
   },
   {
     id: "SPC-PHZ",
@@ -185,6 +587,7 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Avian"],
     defaultImage: "/images/facilities/enclosure_wood_aviary_1797225874488.jpg",
     defaultMorphs: ["Normal"],
+    careTemplate: buildDefaultCareTemplate("Avian"),
   },
   {
     id: "SPC-TAR",
@@ -195,6 +598,37 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Primate", "Tarsier"],
     defaultImage: "/images/facilities/enclosure_wood_aviary_1797225874488.jpg",
     defaultMorphs: ["Normal"],
+    careTemplate: {
+      careTasks: STANDARD_CARE_TASKS.map((t) => ({ ...t })),
+      enclosureConditions: {
+        temperatureRange: "24 – 29 °C",
+        humidityRange: "70 – 85 %",
+      },
+      feedingGuide: [
+        {
+          ageGroup: "Young",
+          foodInventoryId: "INV-08",
+          foodName: "Crickets (Medium)",
+          foodQuantity: "6 pcs",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-17",
+          supplementName: "Mineral & Trace Mix",
+          supplementQuantity: "0.5 g",
+          supplementDays: "Tue, Fri",
+        },
+        {
+          ageGroup: "Adult",
+          foodInventoryId: "INV-08",
+          foodName: "Crickets (Medium)",
+          foodQuantity: "10 pcs",
+          feedingDays: "Daily",
+          supplementInventoryId: "INV-17",
+          supplementName: "Mineral & Trace Mix",
+          supplementQuantity: "0.5 g",
+          supplementDays: "Wed",
+        },
+      ],
+    },
   },
   {
     id: "SPC-DER",
@@ -205,6 +639,7 @@ const initialSpeciesDatabase: SpeciesRecord[] = [
     speciesTags: ["Cervid", "Mammal"],
     defaultImage: "/images/facilities/enclosure_wood_aviary_1797225874488.jpg",
     defaultMorphs: ["Normal"],
+    careTemplate: buildDefaultCareTemplate("Mammal"),
   },
 ];
 
@@ -340,6 +775,8 @@ function toAdminAnimalRecord(animal: FacilityAnimalRecord): AdminAnimalRecord {
   }));
   const mergedWeights = vetWeights.length > 0 ? vetWeights : (meta?.weightHistory ?? []);
   const latestWeight = mergedWeights[mergedWeights.length - 1];
+  const mergedLengths = meta?.lengthHistory ?? [];
+  const latestLength = mergedLengths[mergedLengths.length - 1];
 
   return {
     id: animal.id,
@@ -351,11 +788,11 @@ function toAdminAnimalRecord(animal: FacilityAnimalRecord): AdminAnimalRecord {
     sex: animal.sex,
     morph: meta?.morph ?? "Normal",
     weightKg: latestWeight?.value ?? meta?.weightKg ?? null,
-    lengthCm: meta?.lengthCm ?? null,
+    lengthCm: latestLength?.value ?? meta?.lengthCm ?? null,
     weightRecordedAt: latestWeight?.date ?? meta?.weightRecordedAt ?? meta?.acquisitionDate ?? "",
-    lengthRecordedAt: meta?.lengthRecordedAt ?? meta?.acquisitionDate ?? "",
+    lengthRecordedAt: latestLength?.date ?? meta?.lengthRecordedAt ?? meta?.acquisitionDate ?? "",
     weightHistory: mergedWeights,
-    lengthHistory: meta?.lengthHistory ?? [],
+    lengthHistory: mergedLengths,
     birthDate: meta?.birthDate ?? "",
     acquisitionDate: meta?.acquisitionDate ?? "",
     source: meta?.source ?? "Breeder",
@@ -385,11 +822,91 @@ export function getAdminAnimalById(animalId: string): AdminAnimalRecord | null {
   return found ? toAdminAnimalRecord(found) : null;
 }
 
+function sanitizeCareTemplate(
+  raw: Partial<SpeciesCareTemplate> | undefined,
+  fallback: SpeciesCareTemplate,
+): SpeciesCareTemplate {
+  const validFreq = new Set<CareTaskFrequency>(["Daily", "Weekly", "Bi-weekly", "Monthly"]);
+  const incomingTasks = Array.isArray(raw?.careTasks)
+    ? raw.careTasks
+        .map((task, idx) => ({
+          id: task?.id?.trim() || `task-${idx + 1}`,
+          label: String(task?.label ?? "").trim(),
+          frequency: validFreq.has(task?.frequency as CareTaskFrequency)
+            ? (task.frequency as CareTaskFrequency)
+            : "Daily",
+        }))
+        .filter((task) => task.label.length > 0)
+    : [];
+
+  const careTasks = incomingTasks.length > 0 ? incomingTasks : fallback.careTasks;
+
+  const enclosureConditions: SpeciesEnclosureConditions = {
+    temperatureRange:
+      raw?.enclosureConditions?.temperatureRange?.trim() ||
+      fallback.enclosureConditions.temperatureRange,
+    humidityRange:
+      raw?.enclosureConditions?.humidityRange?.trim() ||
+      fallback.enclosureConditions.humidityRange,
+  };
+
+  const feedById = new Map(
+    inventoryCatalog.filter((item) => item.category === "Feed").map((item) => [item.id, item]),
+  );
+  const suppById = new Map(
+    inventoryCatalog
+      .filter((item) => item.category === "Supplement")
+      .map((item) => [item.id, item]),
+  );
+
+  const ageGroups: Array<"Young" | "Adult"> = ["Young", "Adult"];
+  const feedingGuide = ageGroups.map((group, idx) => {
+    const incoming = raw?.feedingGuide?.find((item) => item?.ageGroup === group);
+    const base = fallback.feedingGuide[idx];
+
+    const matchedFood =
+      (incoming?.foodInventoryId ? feedById.get(incoming.foodInventoryId) : undefined) ??
+      feedById.get(base.foodInventoryId);
+
+    const hasSupplementNone =
+      incoming &&
+      (incoming.supplementInventoryId === null || incoming.supplementInventoryId === "");
+    const matchedSupp = hasSupplementNone
+      ? null
+      : (incoming?.supplementInventoryId
+          ? suppById.get(incoming.supplementInventoryId)
+          : undefined) ??
+        (base.supplementInventoryId ? suppById.get(base.supplementInventoryId) : null);
+
+    return {
+      ageGroup: group,
+      foodInventoryId: matchedFood?.id ?? base.foodInventoryId,
+      foodName: matchedFood?.name ?? base.foodName,
+      foodQuantity: incoming?.foodQuantity?.trim() || base.foodQuantity,
+      feedingDays: incoming?.feedingDays?.trim() || base.feedingDays,
+      supplementInventoryId: matchedSupp ? matchedSupp.id : null,
+      supplementName: matchedSupp ? matchedSupp.name : "None",
+      supplementQuantity: matchedSupp
+        ? incoming?.supplementQuantity?.trim() ||
+          (base.supplementQuantity !== "—" ? base.supplementQuantity : "1 g")
+        : "—",
+      supplementDays: matchedSupp
+        ? incoming?.supplementDays?.trim() ||
+          (base.supplementDays !== "—" ? base.supplementDays : "Wed")
+        : "—",
+    };
+  }) as [SpeciesFeedingGuideRow, SpeciesFeedingGuideRow];
+
+  return { careTasks, enclosureConditions, feedingGuide };
+}
+
 export function addSpeciesInStore(payload: {
   commonName: string;
   scientificName: string;
   taxonGroup?: "Reptile" | "Avian" | "Mammal" | "Amphibian";
   idPrefix?: string;
+  defaultImage?: string;
+  careTemplate?: Partial<SpeciesCareTemplate>;
 }): { ok: true; species: SpeciesRecord } | { ok: false; error: string } {
   const commonName = payload.commonName.trim();
   const scientificName = payload.scientificName.trim();
@@ -433,12 +950,52 @@ export function addSpeciesInStore(payload: {
     idPrefix: cleanedPrefix,
     taxonGroup,
     speciesTags: [commonName, taxonGroup],
-    defaultImage: defaultImageByTaxon[taxonGroup],
+    defaultImage: payload.defaultImage?.trim() || defaultImageByTaxon[taxonGroup],
     defaultMorphs: ["Normal", "Albino", "Patternless", "Other"],
+    careTemplate: sanitizeCareTemplate(
+      payload.careTemplate,
+      buildDefaultCareTemplate(taxonGroup),
+    ),
   };
 
   animalStore.species.push(created);
   return { ok: true, species: created };
+}
+
+export function updateSpeciesCareTemplateInStore(
+  speciesId: string,
+  updates: {
+    taxonGroup?: SpeciesRecord["taxonGroup"];
+    defaultImage?: string;
+    bannerImage?: string;
+    careTemplate?: Partial<SpeciesCareTemplate>;
+  },
+): { ok: true; species: SpeciesRecord } | { ok: false; error: string } {
+  const species = animalStore.species.find((s) => s.id === speciesId);
+  if (!species) {
+    return { ok: false, error: "Species care template not found." };
+  }
+
+  if (
+    updates.taxonGroup === "Reptile" ||
+    updates.taxonGroup === "Avian" ||
+    updates.taxonGroup === "Mammal" ||
+    updates.taxonGroup === "Amphibian"
+  ) {
+    species.taxonGroup = updates.taxonGroup;
+  }
+
+  if (updates.defaultImage?.trim()) {
+    species.defaultImage = updates.defaultImage.trim();
+  }
+  if (updates.bannerImage?.trim()) {
+    species.bannerImage = updates.bannerImage.trim();
+  }
+  if (updates.careTemplate) {
+    species.careTemplate = sanitizeCareTemplate(updates.careTemplate, species.careTemplate);
+  }
+
+  return { ok: true, species };
 }
 
 function generateUniqueAnimalId(prefix: string): string {
@@ -664,6 +1221,18 @@ export function updateAdminAnimalInStore(
   const prevWeights = [...(existingMeta?.weightHistory ?? [])];
   let nextWeightRecordedAt = existingMeta?.weightRecordedAt;
   if (nextWeightKg !== null && nextWeightKg !== existingMeta?.weightKg) {
+    if (
+      prevWeights.length === 0 &&
+      existingMeta?.weightKg !== null &&
+      existingMeta?.weightKg !== undefined
+    ) {
+      prevWeights.push({
+        date: existingMeta.weightRecordedAt || existingMeta.acquisitionDate || todayDate,
+        value: existingMeta.weightKg,
+        recordedBy: "Registry",
+        note: "Initial record",
+      });
+    }
     prevWeights.push({
       date: todayDate,
       value: nextWeightKg,
@@ -691,6 +1260,18 @@ export function updateAdminAnimalInStore(
   const prevLengths = [...(existingMeta?.lengthHistory ?? [])];
   let nextLengthRecordedAt = existingMeta?.lengthRecordedAt;
   if (nextLengthCm !== null && nextLengthCm !== existingMeta?.lengthCm) {
+    if (
+      prevLengths.length === 0 &&
+      existingMeta?.lengthCm !== null &&
+      existingMeta?.lengthCm !== undefined
+    ) {
+      prevLengths.push({
+        date: existingMeta.lengthRecordedAt || existingMeta.acquisitionDate || todayDate,
+        value: existingMeta.lengthCm,
+        recordedBy: "Registry",
+        note: "Initial record",
+      });
+    }
     prevLengths.push({
       date: todayDate,
       value: nextLengthCm,

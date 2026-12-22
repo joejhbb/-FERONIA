@@ -3,6 +3,7 @@ import type {
   AdminAnimalRecord,
   AnimalMovementRecord,
   BatchRegisterAnimalsPayload,
+  InventoryItemRecord,
   SpeciesRecord,
   UpdateAdminAnimalPayload,
 } from '../types/animal'
@@ -119,6 +120,14 @@ export async function fetchSpeciesDatabase(): Promise<SpeciesRecord[]> {
   return Array.isArray(data) ? data : []
 }
 
+export async function fetchInventoryItems(
+  category?: 'Feed' | 'Supplement',
+): Promise<InventoryItemRecord[]> {
+  const qs = category ? `?category=${encodeURIComponent(category)}` : ''
+  const data = await requestJson<InventoryItemRecord[]>(`/api/inventory${qs}`)
+  return Array.isArray(data) ? data : []
+}
+
 export async function createSpecies(
   payload: AddSpeciesPayload,
 ): Promise<{ ok: true; species: SpeciesRecord }> {
@@ -127,4 +136,23 @@ export async function createSpecies(
     headers: ADMIN_HEADERS,
     body: JSON.stringify(payload),
   })
+}
+
+export async function updateSpeciesCareTemplate(
+  speciesId: string,
+  payload: {
+    taxonGroup?: SpeciesRecord['taxonGroup']
+    defaultImage?: string
+    bannerImage?: string
+    careTemplate: NonNullable<SpeciesRecord['careTemplate']>
+  },
+): Promise<{ ok: true; species: SpeciesRecord }> {
+  return requestJson<{ ok: true; species: SpeciesRecord }>(
+    `/api/species/${encodeURIComponent(speciesId)}/care-template`,
+    {
+      method: 'PATCH',
+      headers: ADMIN_HEADERS,
+      body: JSON.stringify(payload),
+    },
+  )
 }

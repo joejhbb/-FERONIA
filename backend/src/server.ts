@@ -43,9 +43,12 @@ import {
     animalStore,
     getAdminAnimalById,
     getAdminAnimals,
+    getInventoryRecords,
     registerAnimalBatchInStore,
     updateAdminAnimalInStore,
+    updateSpeciesCareTemplateInStore,
     type BatchRegisterAnimalsPayload,
+    type SpeciesCareTemplate,
 } from "./animalStore.js";
 import {
     assessPairReadinessInStore,
@@ -66,6 +69,23 @@ import {
     type ReadinessCriterionKey,
     type ReadinessCriterionState,
 } from "./healthBreedingStore.js";
+import {
+    completeKeeperTaskInStore,
+    getAdminInventoryAlertsFeed,
+    getAdminKeeperTasksFeed,
+    getFacilityInventoryPayload,
+    getKeeperAssignedAnimals,
+    getKeeperBreedingPreparations,
+    getKeeperEnclosures,
+    getKeeperProfile,
+    getKeeperTasksSnapshot,
+    recordKeeperEnclosureCondition,
+    recordKeeperInventoryUsage,
+    reportKeeperEnclosureMaintenance,
+    submitKeeperAnimalObservation,
+    submitKeeperBreedingConcern,
+    toggleKeeperBreedingChecklistItem,
+} from "./keeperStore.js";
 
 function requireAdminRole(
     req: express.Request,
@@ -76,7 +96,22 @@ function requireAdminRole(
     if (roleHeader && roleHeader.trim().toLowerCase() !== "admin") {
         return res.status(403).json({
             ok: false,
-            error: "Forbidden: Only authorized Admin users can perform this facility action.",
+            error: "Forbidden: Only authorized Admin users can perform this action.",
+        });
+    }
+    return next();
+}
+
+function requireKeeperRole(
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+) {
+    const roleHeader = (req.header("x-feronia-role") || "").trim().toLowerCase();
+    if (roleHeader && roleHeader !== "keeper" && roleHeader !== "admin") {
+        return res.status(403).json({
+            ok: false,
+            error: "Forbidden: Keeper or Admin role is required for this endpoint.",
         });
     }
     return next();
@@ -88,6 +123,19 @@ const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
+
+// Strict server-side RBAC boundary: Keepers may only mutate endpoints under /api/keeper/*
+app.use("/api", (req, res, next) => {
+    const roleHeader = (req.header("x-feronia-role") || "").trim().toLowerCase();
+    const isMutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method.toUpperCase());
+    if (roleHeader === "keeper" && isMutation && !req.path.startsWith("/keeper")) {
+        return res.status(403).json({
+            ok: false,
+            error: "Forbidden: Keepers cannot modify official Admin or Veterinary records.",
+        });
+    }
+    return next();
+});
 
 app.get("/api", (_req, res) => {
     res.json({
@@ -602,7 +650,13 @@ app.post("/api/animals/move", requireAdminRole, (req, res) => {
     return res.json(result);
 });
 
-// Species Database & Admin Animals Registry APIs
+// Species Database, Inventory Catalog & Admin Animals Registry APIs
+app.get("/api/inventory", (req, res) => {
+    const cat = req.query.category;
+    const category = cat === "Feed" || cat === "Supplement" ? cat : undefined;
+    res.json(getInventoryRecords(category));
+});
+
 app.get("/api/species", (_req, res) => {
     res.json(animalStore.species);
 });
@@ -613,17 +667,43 @@ app.post("/api/species", requireAdminRole, (req, res) => {
         scientificName?: string;
         taxonGroup?: "Reptile" | "Avian" | "Mammal" | "Amphibian";
         idPrefix?: string;
+        defaultImage?: string;
+        careTemplate?: Partial<SpeciesCareTemplate>;
     } | undefined;
     const result = addSpeciesInStore({
         commonName: body?.commonName ?? "",
         scientificName: body?.scientificName ?? "",
         taxonGroup: body?.taxonGroup,
         idPrefix: body?.idPrefix,
+        defaultImage: body?.defaultImage,
+        careTemplate: body?.careTemplate,
     });
     if (!result.ok) {
         return res.status(400).json(result);
     }
     return res.status(201).json(result);
+});
+
+app.patch("/api/species/:id/care-template", requireAdminRole, (req, res) => {
+    const body = req.body as {
+        taxonGroup?: "Reptile" | "Avian" | "Mammal" | "Amphibian";
+        defaultImage?: string;
+        bannerImage?: string;
+        careTemplate?: Partial<SpeciesCareTemplate>;
+    } | undefined;
+    if (!body) {
+        return res.status(400).json({ ok: false, error: "Invalid care template payload." });
+    }
+    const result = updateSpeciesCareTemplateInStore(String(req.params.id), {
+        taxonGroup: body.taxonGroup,
+        defaultImage: body.defaultImage,
+        bannerImage: body.bannerImage,
+        careTemplate: body.careTemplate,
+    });
+    if (!result.ok) {
+        return res.status(404).json(result);
+    }
+    return res.json(result);
 });
 
 app.get("/api/admin/animals", (_req, res) => {
@@ -871,6 +951,181 @@ app.post("/api/admin/health-breeding/cycles/:id/hatchlings", requireAdminRole, (
         return res.status(status).json(result);
     }
     return res.status(201).json(result);
+});
+
+// Keeper Portal APIs (RBAC-scoped to Keeper assigned enclosures & permitted workflows)
+app.get("/api/keeper/profile", requireKeeperRole, (_req, res) => {
+    res.json(getKeeperProfile());
+});
+
+app.get("/api/keeper/tasks", requireKeeperRole, (_req, res) => {
+    res.json(getKeeperTasksSnapshot());
+});
+
+app.post("/api/keeper/tasks/complete", requireKeeperRole, (req, res) => {
+    const body = req.body as { taskKey?: string; completedBy?: string } | undefined;
+    if (!body?.taskKey?.trim()) {
+        return res.status(400).json({ ok: false, error: "taskKey is required." });
+    }
+    const completedBy = body.completedBy || req.header("x-feronia-user") || undefined;
+    const result = completeKeeperTaskInStore({
+        taskKey: body.taskKey.trim(),
+        completedBy,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.json(result);
+});
+
+app.get("/api/keeper/breeding-preparations", requireKeeperRole, (_req, res) => {
+    res.json(getKeeperBreedingPreparations());
+});
+
+app.patch("/api/keeper/breeding-preparations/:pairId/checklist/:itemId", requireKeeperRole, (req, res) => {
+    const body = req.body as { completed?: boolean; completedBy?: string } | undefined;
+    if (typeof body?.completed !== "boolean") {
+        return res.status(400).json({ ok: false, error: "completed boolean is required." });
+    }
+    const result = toggleKeeperBreedingChecklistItem({
+        pairId: String(req.params.pairId),
+        itemId: String(req.params.itemId),
+        completed: body.completed,
+        completedBy: body.completedBy || req.header("x-feronia-user") || undefined,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.json(result);
+});
+
+app.post("/api/keeper/breeding-preparations/:pairId/observations", requireKeeperRole, (req, res) => {
+    const body = req.body as {
+        concern?: string;
+        priority?: "High" | "Medium" | "Normal";
+        reportedBy?: string;
+    } | undefined;
+    if (!body?.concern?.trim()) {
+        return res.status(400).json({ ok: false, error: "Observation concern text is required." });
+    }
+    const result = submitKeeperBreedingConcern({
+        pairId: String(req.params.pairId),
+        concern: body.concern,
+        priority: body.priority,
+        reportedBy: body.reportedBy || req.header("x-feronia-user") || undefined,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.status(201).json(result);
+});
+
+app.get("/api/keeper/enclosures", requireKeeperRole, (_req, res) => {
+    res.json(getKeeperEnclosures());
+});
+
+app.post("/api/keeper/enclosures/:id/conditions", requireKeeperRole, (req, res) => {
+    const body = req.body as {
+        temperatureC?: number;
+        humidityPct?: number;
+        notes?: string;
+        recordedBy?: string;
+    } | undefined;
+    const temperatureC = Number(body?.temperatureC);
+    const humidityPct = Number(body?.humidityPct);
+    const result = recordKeeperEnclosureCondition({
+        enclosureId: String(req.params.id),
+        temperatureC,
+        humidityPct,
+        notes: body?.notes,
+        recordedBy: body?.recordedBy || req.header("x-feronia-user") || undefined,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.status(201).json(result);
+});
+
+app.post("/api/keeper/enclosures/:id/maintenance", requireKeeperRole, (req, res) => {
+    const body = req.body as { issue?: string; reportedBy?: string } | undefined;
+    if (!body?.issue?.trim()) {
+        return res.status(400).json({ ok: false, error: "Maintenance concern description is required." });
+    }
+    const result = reportKeeperEnclosureMaintenance({
+        enclosureId: String(req.params.id),
+        issue: body.issue,
+        reportedBy: body.reportedBy || req.header("x-feronia-user") || undefined,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.status(201).json(result);
+});
+
+app.get("/api/keeper/inventory", requireKeeperRole, (_req, res) => {
+    res.json(getFacilityInventoryPayload());
+});
+
+app.post("/api/keeper/inventory/:id/usage", requireKeeperRole, (req, res) => {
+    const body = req.body as {
+        quantityUsed?: number;
+        enclosureId?: string | null;
+        notes?: string;
+        usedBy?: string;
+    } | undefined;
+    const quantityUsed = Number(body?.quantityUsed);
+    const result = recordKeeperInventoryUsage({
+        itemId: String(req.params.id),
+        quantityUsed,
+        enclosureId: body?.enclosureId ?? null,
+        notes: body?.notes,
+        usedBy: body?.usedBy || req.header("x-feronia-user") || undefined,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.status(201).json(result);
+});
+
+app.get("/api/keeper/animals", requireKeeperRole, (_req, res) => {
+    res.json(getKeeperAssignedAnimals());
+});
+
+app.post("/api/keeper/observations", requireKeeperRole, (req, res) => {
+    const body = req.body as {
+        animalId?: string;
+        concern?: string;
+        priority?: "High" | "Medium" | "Normal";
+        reportedBy?: string;
+    } | undefined;
+    if (!body?.animalId?.trim() || !body?.concern?.trim()) {
+        return res.status(400).json({
+            ok: false,
+            error: "animalId and observation concern are required.",
+        });
+    }
+    const result = submitKeeperAnimalObservation({
+        animalId: body.animalId.trim(),
+        concern: body.concern,
+        priority: body.priority,
+        reportedBy: body.reportedBy || req.header("x-feronia-user") || undefined,
+    });
+    if (!result.ok) {
+        return res.status(result.statusCode || 400).json(result);
+    }
+    return res.status(201).json(result);
+});
+
+// Live Admin Monitoring feeds synced directly with Keeper activity
+app.get("/api/admin/keeper-tasks", (_req, res) => {
+    res.json(getAdminKeeperTasksFeed());
+});
+
+app.get("/api/admin/inventory", (_req, res) => {
+    res.json({
+        ...getFacilityInventoryPayload(),
+        alerts: getAdminInventoryAlertsFeed(),
+    });
 });
 
 app.use("/api", (_req, res) => {

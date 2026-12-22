@@ -29,6 +29,7 @@ export interface AdminAlertPreview {
 
 interface AdminHeaderActionsProps {
   compact?: boolean
+  variant?: 'default' | 'minimal'
   alertCount?: number
   alerts?: AdminAlertPreview[]
   animals?: AnimalRecord[]
@@ -37,6 +38,7 @@ interface AdminHeaderActionsProps {
 
 export function AdminHeaderActions({
   compact = false,
+  variant = 'default',
   alertCount,
   alerts,
   animals = [],
@@ -208,9 +210,11 @@ export function AdminHeaderActions({
     setQrError(`No animal, enclosure, or facility found for "${normalized}".`)
   }
 
+  const isMinimal = variant === 'minimal'
+
   return (
-    <div ref={containerRef} className="flex items-center gap-1.5 sm:gap-2 relative">
-      {/* 1. QR Scanner Button (MUST appear BEFORE Notifications) */}
+    <div ref={containerRef} className={`flex items-center ${isMinimal ? 'gap-1.5 sm:gap-2' : 'gap-1.5 sm:gap-2'} relative`}>
+      {/* 1. QR Scanner Button (Positioned near Search Bar, BEFORE Notifications) */}
       <button
         type="button"
         onClick={() => {
@@ -222,8 +226,8 @@ export function AdminHeaderActions({
         aria-label="Open QR Scanner"
         title="QR Scanner"
         className={`${
-          compact ? 'w-9 h-9' : 'w-10 h-10'
-        } rounded-xl bg-[#EEF9F0] border border-[#DCFCE7] text-[#15803D] hover:bg-[#DCFCE7] flex items-center justify-center transition-colors shadow-2xs`}
+          compact ? 'w-9 h-9' : 'w-9 h-9 sm:w-10 sm:h-10'
+        } rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[#078B36] hover:bg-[#DCFCE7] flex items-center justify-center transition-colors shadow-2xs shrink-0`}
       >
         <QrCode className="w-[18px] h-[18px]" />
       </button>
@@ -239,12 +243,12 @@ export function AdminHeaderActions({
           aria-label="Notifications"
           title="Notifications"
           className={`${
-            compact ? 'w-9 h-9' : 'w-10 h-10'
-          } relative rounded-full bg-white border border-[#E5E7EB] text-[#1F2937] hover:bg-[#F7F9F7] flex items-center justify-center transition-colors shadow-2xs`}
+            compact ? 'w-9 h-9' : 'w-9 h-9 sm:w-10 sm:h-10'
+          } relative rounded-full bg-white border border-stone-200/90 text-stone-800 hover:bg-[#F7F9F7] hover:text-[#078B36] flex items-center justify-center transition-colors shadow-2xs shrink-0`}
         >
           <Bell className="w-[18px] h-[18px]" />
           {effectiveAlertCount > 0 && (
-            <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#DC2626] ring-2 ring-white" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DC2626] ring-2 ring-white" />
           )}
         </button>
 
@@ -306,9 +310,13 @@ export function AdminHeaderActions({
           }}
           aria-label="Admin profile menu"
           aria-expanded={profileOpen}
-          className={`${
-            compact ? 'w-9 h-9' : 'w-10 h-10'
-          } rounded-full bg-white border border-[#E5E7EB] text-[#1F2937] hover:bg-[#F7F9F7] flex items-center justify-center transition-colors shadow-2xs`}
+          className={
+            isMinimal
+              ? 'w-9 h-9 rounded-full bg-stone-100 border border-stone-200/80 text-stone-700 hover:bg-[#EEF9F0] hover:text-[#15803D] flex items-center justify-center transition-colors'
+              : `${
+                  compact ? 'w-9 h-9' : 'w-10 h-10'
+                } rounded-full bg-white border border-[#E5E7EB] text-[#1F2937] hover:bg-[#F7F9F7] flex items-center justify-center transition-colors shadow-2xs`
+          }
         >
           <UserCircle2 className="w-5 h-5" />
         </button>

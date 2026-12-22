@@ -502,6 +502,8 @@ export async function fetchAdminOperationalData(): Promise<AdminOperationalSnaps
       followUpRequests,
       apiFacilities,
       apiEnclosures,
+      apiKeeperTasks,
+      apiAdminInventory,
     ] = await Promise.all([
       fetchJsonSafe<AnimalRecord[]>(`${API_BASE_URL}/api/animals`),
       fetchJsonSafe<ObservationReport[]>(`${API_BASE_URL}/api/vet/observations`),
@@ -539,6 +541,12 @@ export async function fetchAdminOperationalData(): Promise<AdminOperationalSnaps
           operationalStatus: string
         }>
       >(`${API_BASE_URL}/api/enclosures`).catch(() => []),
+      fetchJsonSafe<KeeperTaskItem[]>(`${API_BASE_URL}/api/admin/keeper-tasks`).catch(
+        () => [],
+      ),
+      fetchJsonSafe<{ alerts?: InventoryAlertItem[] }>(
+        `${API_BASE_URL}/api/admin/inventory`,
+      ).catch(() => ({ alerts: [] })),
     ])
 
     const mappedFacilities: FacilityRecord[] =
@@ -570,6 +578,13 @@ export async function fetchAdminOperationalData(): Promise<AdminOperationalSnaps
           }))
         : baselineEnclosures
 
+    const liveKeeperTasks =
+      apiKeeperTasks.length > 0 ? apiKeeperTasks : getBaselineKeeperTasks()
+    const liveInventoryAlerts =
+      Array.isArray(apiAdminInventory.alerts) && apiAdminInventory.alerts.length > 0
+        ? apiAdminInventory.alerts
+        : baselineInventoryAlerts
+
     return {
       animals,
       observationReports,
@@ -581,8 +596,8 @@ export async function fetchAdminOperationalData(): Promise<AdminOperationalSnaps
       followUpRequests,
       facilities: mappedFacilities,
       enclosures: mappedEnclosures,
-      keeperTasks: getBaselineKeeperTasks(),
-      inventoryAlerts: baselineInventoryAlerts,
+      keeperTasks: liveKeeperTasks,
+      inventoryAlerts: liveInventoryAlerts,
       breedingUpdates: getBaselineBreedingUpdates(),
       staffUsers: baselineStaffUsers,
       generalApprovals: getBaselineGeneralApprovals(),

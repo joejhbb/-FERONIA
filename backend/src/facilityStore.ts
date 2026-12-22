@@ -945,6 +945,11 @@ export function assignAnimalsToEnclosureInStore(
     }
   }
 
+  const facilityMap = new Map(facilityStore.facilities.map((f) => [f.id, f.name]));
+  const toFacilityName = facilityMap.get(enc.facilityId) ?? "Unassigned";
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
   for (const id of uniqueIds) {
     const animal = facilityStore.facilityAnimals.find((a) => a.id === id)!;
     animal.enclosureId = enclosureId;
@@ -953,6 +958,24 @@ export function assignAnimalsToEnclosureInStore(
     if (vetAnimal) {
       vetAnimal.enclosureId = enclosureId;
     }
+
+    facilityStore.movementHistory.unshift({
+      id: `MOV-${101 + facilityStore.movementHistory.length}`,
+      animalId: animal.id,
+      animalName: animal.name,
+      species: animal.species,
+      fromFacilityId: null,
+      fromFacilityName: "Unassigned",
+      fromEnclosureId: null,
+      fromEnclosureName: "Unassigned",
+      toFacilityId: enc.facilityId,
+      toFacilityName,
+      toEnclosureId: enc.id,
+      toEnclosureName: enc.name,
+      movedAt: `${getLocalISO(0)} ${timeStr}`,
+      movedBy: "Facility Admin",
+      reason: "Enclosure assignment",
+    });
   }
 
   const enriched = getEnrichedEnclosures().find((e) => e.id === enclosureId)!;
@@ -974,11 +997,34 @@ export function unassignAnimalFromEnclosureInStore(
     return { ok: false, error: `${animal.id} is not assigned to ${enclosureId}.` };
   }
 
+  const facilityMap = new Map(facilityStore.facilities.map((f) => [f.id, f.name]));
+  const fromFacilityName = facilityMap.get(enc.facilityId) ?? "Unassigned";
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
   animal.enclosureId = null;
   const vetAnimal = vetStore.animals.find((a) => a.id === animalId);
   if (vetAnimal) {
     vetAnimal.enclosureId = "";
   }
+
+  facilityStore.movementHistory.unshift({
+    id: `MOV-${101 + facilityStore.movementHistory.length}`,
+    animalId: animal.id,
+    animalName: animal.name,
+    species: animal.species,
+    fromFacilityId: enc.facilityId,
+    fromFacilityName,
+    fromEnclosureId: enc.id,
+    fromEnclosureName: enc.name,
+    toFacilityId: enc.facilityId,
+    toFacilityName: "Unassigned",
+    toEnclosureId: "Unassigned",
+    toEnclosureName: "Unassigned",
+    movedAt: `${getLocalISO(0)} ${timeStr}`,
+    movedBy: "Facility Admin",
+    reason: "Enclosure unassignment",
+  });
 
   const enriched = getEnrichedEnclosures().find((e) => e.id === enclosureId)!;
   return { ok: true, enclosure: enriched };

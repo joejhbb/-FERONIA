@@ -29,6 +29,7 @@ export function useAdminAnimals() {
     species: 'All',
     sex: 'All',
     status: 'All',
+    healthStatus: 'All',
   })
   const [sortField, setSortField] = useState<AnimalSortField>('id')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
@@ -93,6 +94,7 @@ export function useAdminAnimals() {
       species: 'All',
       sex: 'All',
       status: 'All',
+      healthStatus: 'All',
     })
     setPage(1)
   }, [])
@@ -166,6 +168,15 @@ export function useAdminAnimals() {
         return false
       }
 
+      if (filters.healthStatus !== 'All') {
+        const normalizedHealth = animal.healthStatus.toLowerCase()
+        if (filters.healthStatus === 'Critical') {
+          if (normalizedHealth !== 'critical' && normalizedHealth !== 'quarantine') return false
+        } else if (normalizedHealth !== filters.healthStatus.toLowerCase()) {
+          return false
+        }
+      }
+
       if (query) {
         const haystack = [
           animal.id,
@@ -173,6 +184,7 @@ export function useAdminAnimals() {
           animal.species,
           animal.scientificName,
           animal.morph,
+          animal.healthStatus,
           animal.locationLabel ?? '',
           animal.enclosureId ?? '',
         ]
@@ -198,6 +210,8 @@ export function useAdminAnimals() {
         cmp = (a.locationLabel ?? 'zzz').localeCompare(b.locationLabel ?? 'zzz')
       } else if (sortField === 'status') {
         cmp = a.assignmentStatus.localeCompare(b.assignmentStatus)
+      } else if (sortField === 'healthStatus') {
+        cmp = a.healthStatus.localeCompare(b.healthStatus)
       }
       return sortDirection === 'asc' ? cmp : -cmp
     })

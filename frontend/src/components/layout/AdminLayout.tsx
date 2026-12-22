@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  BarChart3,
   Building2,
   ClipboardCheck,
+  ClipboardList,
   Dna,
   HeartPulse,
-  LayoutDashboard,
   LayoutGrid,
   LogOut,
   Menu,
@@ -48,13 +47,41 @@ const adminNavItems: NavItem[] = [
   },
 ]
 
-const keeperNavItems: NavItem[] = [
-  { label: 'Dashboard', to: '/keeper/dashboard', icon: <LayoutDashboard className="w-[18px] h-[18px]" /> },
-  { label: 'Animals', to: '/keeper/animals', icon: <PawPrint className="w-[18px] h-[18px]" /> },
-  { label: 'Enclosure', to: '/keeper/enclosure', icon: <Trees className="w-[18px] h-[18px]" /> },
-  { label: 'Inventory', to: '/keeper/inventory', icon: <Package className="w-[18px] h-[18px]" /> },
-  { label: 'Breeding Preparation', to: '/keeper/breeding', icon: <Dna className="w-[18px] h-[18px]" /> },
-  { label: 'Reports', to: '/keeper/reports', icon: <BarChart3 className="w-[18px] h-[18px]" /> },
+/**
+ * Exact 5 Keeper navigation modules:
+ * 1. Today's Tasks, 2. Breeding Preparation, 3. Enclosures, 4. Inventory, 5. Animals
+ */
+const keeperNavItems: Array<NavItem & { shortLabel: string }> = [
+  {
+    label: "Today's Tasks",
+    shortLabel: 'Tasks',
+    to: '/keeper/tasks',
+    icon: <ClipboardList className="w-[18px] h-[18px]" />,
+  },
+  {
+    label: 'Breeding Preparation',
+    shortLabel: 'Breeding',
+    to: '/keeper/breeding',
+    icon: <Dna className="w-[18px] h-[18px]" />,
+  },
+  {
+    label: 'Enclosures',
+    shortLabel: 'Enclosures',
+    to: '/keeper/enclosures',
+    icon: <Trees className="w-[18px] h-[18px]" />,
+  },
+  {
+    label: 'Inventory',
+    shortLabel: 'Inventory',
+    to: '/keeper/inventory',
+    icon: <Package className="w-[18px] h-[18px]" />,
+  },
+  {
+    label: 'Animals',
+    shortLabel: 'Animals',
+    to: '/keeper/animals',
+    icon: <PawPrint className="w-[18px] h-[18px]" />,
+  },
 ]
 
 function FeroniaLogoMark({ size = 40 }: { size?: number }) {
@@ -233,22 +260,26 @@ function AdminSidebarContent({
 interface KeeperSidebarContentProps {
   pathname: string
   onCloseMobile?: () => void
+  showMobileFooter?: boolean
 }
 
-function KeeperSidebarContent({ pathname, onCloseMobile }: KeeperSidebarContentProps) {
+function KeeperSidebarContent({
+  pathname,
+  onCloseMobile,
+  showMobileFooter = false,
+}: KeeperSidebarContentProps) {
   return (
-    <div className="flex flex-col h-full bg-white border-r border-stone-200/80">
-      <div className="h-16 px-5 flex items-center justify-between border-b border-stone-100">
-        <Link to="/keeper/dashboard" onClick={onCloseMobile} className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-green-950 flex items-center justify-center">
-            <span className="font-sora text-white font-bold text-sm tracking-tight">F</span>
-          </div>
-          <div className="leading-none">
-            <span className="font-sora text-base font-extrabold tracking-tight text-stone-900 block">
+    <div className="flex flex-col h-full bg-[#FAFBF9] border-r border-[#EAECE8]">
+      {/* Brand header matching FERONIA Admin design */}
+      <div className="px-5 pt-5 pb-4 flex items-center justify-between">
+        <Link to="/keeper/tasks" onClick={onCloseMobile} className="flex items-center gap-3">
+          <FeroniaLogoMark size={38} />
+          <div className="leading-tight min-w-0">
+            <span className="text-[18px] font-extrabold tracking-tight text-[#111827] block">
               FERONIA
             </span>
-            <span className="text-[10px] font-medium uppercase tracking-widest text-stone-400">
-              Keeper Console
+            <span className="text-[11px] font-medium text-[#4B5563] block mt-0.5 truncate">
+              Wildlife Management System
             </span>
           </div>
         </Link>
@@ -257,7 +288,7 @@ function KeeperSidebarContent({ pathname, onCloseMobile }: KeeperSidebarContentP
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-lg text-stone-500 hover:bg-stone-100"
+            className="lg:hidden p-1.5 rounded-lg text-[#6B7280] hover:bg-[#F7F9F7]"
             aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
@@ -265,55 +296,81 @@ function KeeperSidebarContent({ pathname, onCloseMobile }: KeeperSidebarContentP
         )}
       </div>
 
-      <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto" aria-label="Keeper navigation">
-        <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-          Operations
-        </p>
+      {/* Exact 5 Keeper Navigation Links */}
+      <nav
+        className="flex-1 px-3.5 py-2 space-y-1.5 overflow-y-auto"
+        aria-label="Keeper navigation"
+      >
         {keeperNavItems.map(({ label, to, icon }) => {
           const isActive =
-            pathname === to || (to === '/keeper/dashboard' && pathname === '/keeper')
+            pathname === to ||
+            (to === '/keeper/tasks' &&
+              (pathname === '/keeper' || pathname === '/keeper/dashboard')) ||
+            (to !== '/keeper/tasks' && pathname.startsWith(to))
           return (
             <Link
               key={to}
               to={to}
               onClick={onCloseMobile}
-              className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors duration-150 ${
+              className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[14px] transition-colors duration-150 ${
                 isActive
-                  ? 'bg-green-950 text-white shadow-xs'
-                  : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+                  ? 'bg-[#15803D] text-white font-bold shadow-xs'
+                  : 'text-[#1F2937] font-semibold hover:bg-[#EEF9F0] hover:text-[#15803D]'
               }`}
             >
               <span
-                className={`transition-colors ${
-                  isActive ? 'text-emerald-300' : 'text-stone-400 group-hover:text-stone-700'
+                className={`transition-colors shrink-0 ${
+                  isActive ? 'text-white' : 'text-[#374151] group-hover:text-[#15803D]'
                 }`}
               >
                 {icon}
               </span>
-              <span>{label}</span>
+              <span className="truncate">{label}</span>
             </Link>
           )
         })}
       </nav>
 
-      <div className="p-3 border-t border-stone-100 space-y-1">
-        <div className="flex items-center gap-3 px-3 py-2">
-          <div className="w-8 h-8 rounded-full bg-emerald-100 text-green-950 font-semibold text-xs flex items-center justify-center shrink-0">
-            KA
+      {/* Keeper account badge + sign out */}
+      <div className="px-3.5 pt-2 pb-1">
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white border border-[#E5ECE6]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-[#DCFCE7] text-[#15803D] font-bold text-xs flex items-center justify-center shrink-0">
+              KA
+            </div>
+            <div className="min-w-0">
+              <p className="text-[13px] font-bold text-[#1F2937] truncate leading-tight">
+                Keeper Alex
+              </p>
+              <p className="text-[11px] font-medium text-[#6B7280] truncate">Keeper Portal</p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-stone-900 truncate">Keeper Alex</p>
-            <p className="text-xs text-stone-400 truncate">keeper@feronia.org</p>
-          </div>
+          <Link
+            to="/login"
+            onClick={onCloseMobile}
+            title="Sign Out"
+            aria-label="Sign Out"
+            className="p-1.5 rounded-lg text-[#6B7280] hover:text-[#DC2626] hover:bg-red-50 transition-colors shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+          </Link>
         </div>
-        <Link
-          to="/login"
-          className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-stone-500 hover:bg-stone-100 hover:text-stone-900 transition-colors"
-        >
-          <LogOut className="w-[17px] h-[17px] text-stone-400" />
-          <span>Sign Out</span>
-        </Link>
       </div>
+
+      {showMobileFooter ? (
+        <div className="p-3 border-t border-[#E5E7EB]">
+          <Link
+            to="/login"
+            onClick={onCloseMobile}
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-[#DC2626] hover:bg-red-50 transition-colors"
+          >
+            <LogOut className="w-[17px] h-[17px]" />
+            <span>Sign Out</span>
+          </Link>
+        </div>
+      ) : (
+        <AdminSidebarNatureSilhouette />
+      )}
     </div>
   )
 }
@@ -360,6 +417,7 @@ export default function AdminLayout({
               <KeeperSidebarContent
                 pathname={pathname}
                 onCloseMobile={() => setMobileOpen(false)}
+                showMobileFooter
               />
             ) : (
               <AdminSidebarContent
@@ -376,19 +434,34 @@ export default function AdminLayout({
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile Top Bar */}
         {isKeeper ? (
-          <header className="lg:hidden h-14 px-4 bg-white border-b border-[#E5E7EB] flex items-center justify-between sticky top-0 z-30">
-            <div className="flex items-center gap-2.5">
+          <header className="lg:hidden h-14 px-3.5 bg-white border-b border-[#E5E7EB] flex items-center justify-between sticky top-0 z-30">
+            <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="p-2 -ml-2 rounded-lg text-[#6B7280] hover:bg-[#F7F9F7]"
+                className="p-1.5 -ml-1 rounded-lg text-[#1F2937] hover:bg-[#F7F9F7] shrink-0"
                 aria-label="Open navigation"
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <span className="font-extrabold text-[#1F2937] tracking-tight">FERONIA</span>
+              <Link to="/keeper/tasks" className="flex items-center gap-2 min-w-0">
+                <FeroniaLogoMark size={30} />
+                <div className="leading-tight min-w-0">
+                  <span className="text-[14px] font-extrabold text-[#1F2937] tracking-tight block leading-none">
+                    FERONIA
+                  </span>
+                  <span className="text-[9.5px] font-medium text-[#6B7280] block truncate mt-0.5">
+                    Keeper Portal
+                  </span>
+                </div>
+              </Link>
             </div>
-            <span className="text-xs font-medium text-[#6B7280]">Keeper</span>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-bold">
+                Keeper Alex
+              </span>
+            </div>
           </header>
         ) : (
           <header className="lg:hidden h-14 px-3.5 bg-white border-b border-[#E5E7EB] flex items-center justify-between sticky top-0 z-30">
@@ -424,9 +497,71 @@ export default function AdminLayout({
           </header>
         )}
 
-        <main className="flex-1 px-3.5 py-4 sm:p-6 lg:px-7 lg:py-6 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 px-3.5 py-4 sm:p-6 lg:px-7 lg:py-6 max-w-[1400px] w-full mx-auto pb-24 lg:pb-6">
           {children}
         </main>
+
+        {/* Mobile Bottom Navigation Bar */}
+        {isKeeper ? (
+          <nav
+            aria-label="Keeper mobile bottom navigation"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E5ECE6] px-2 py-1.5 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
+          >
+            <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+              {keeperNavItems.map(({ shortLabel, to, icon }) => {
+                const isActive =
+                  pathname === to ||
+                  (to === '/keeper/tasks' &&
+                    (pathname === '/keeper' || pathname === '/keeper/dashboard')) ||
+                  (to !== '/keeper/tasks' && pathname.startsWith(to))
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] leading-tight transition-colors ${
+                      isActive
+                        ? 'bg-[#15803D] text-white font-bold shadow-xs'
+                        : 'text-stone-600 font-semibold hover:bg-[#F0FAF1] hover:text-[#15803D]'
+                    }`}
+                  >
+                    <span className="shrink-0">{icon}</span>
+                    <span className="truncate max-w-full text-center">{shortLabel}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </nav>
+        ) : (
+          <nav
+            aria-label="Mobile bottom navigation"
+            className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-[#E5ECE6] px-2 py-1.5 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]"
+          >
+            <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
+              {adminNavItems.slice(0, 5).map(({ label, to, icon }) => {
+                const isActive =
+                  pathname === to ||
+                  (to === '/admin/dashboard' && pathname === '/admin') ||
+                  (to !== '/admin/dashboard' && pathname.startsWith(to))
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] leading-tight transition-colors ${
+                      isActive
+                        ? 'bg-[#078B36] text-white font-bold shadow-xs'
+                        : 'text-stone-600 font-semibold hover:bg-[#F0FAF1] hover:text-[#078B36]'
+                    }`}
+                  >
+                    <span className="shrink-0">{icon}</span>
+                    <span className="truncate max-w-full text-center">{label}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </nav>
+        )}
       </div>
     </div>
   )
